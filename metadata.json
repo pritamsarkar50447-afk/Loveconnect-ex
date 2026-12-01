@@ -1,0 +1,6 @@
+{
+  "name": "LoveConnect",
+  "description": "A modern, safety-first Android dating app featuring verified profiles, location-based discovery, mutual matching, and real-time private chat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

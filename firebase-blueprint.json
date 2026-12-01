@@ -1,0 +1,198 @@
+{
+  "entities": {
+    "DiscoveryProfile": {
+      "title": "DiscoveryProfile",
+      "description": "Non-PII dating discovery profile for 18+ users.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of profile owner" },
+        "displayName": { "type": "string", "description": "Public first name or nickname (2-40 chars)" },
+        "age": { "type": "integer", "description": "Verified age (strictly 18-100)" },
+        "gender": { "type": "string", "enum": ["Woman", "Man", "Non-binary", "Other"] },
+        "lookingFor": { "type": "string", "enum": ["Everyone", "Women", "Men", "Non-binary"] },
+        "bio": { "type": "string", "description": "Short personal bio (up to 400 chars)" },
+        "city": { "type": "string", "description": "City or neighborhood name" },
+        "interests": { "type": "array", "description": "Up to 10 interest tags" },
+        "photoData": { "type": "string", "description": "Compressed profile photo data URI or empty string" },
+        "verified": { "type": "boolean", "description": "Whether profile completed selfie/age verification" },
+        "discoverable": { "type": "boolean", "description": "Whether profile appears in public discovery" },
+        "showAge": { "type": "boolean", "description": "Show age on discovery cards" },
+        "showDistance": { "type": "boolean", "description": "Show distance on discovery cards" },
+        "adultConfirmed": { "type": "boolean", "description": "Mandatory 18+ confirmation flag (must be true)" },
+        "premiumTier": { "type": "string", "enum": ["free", "gold", "platinum"] },
+        "latApprox": { "type": "number", "description": "Approximate latitude for distance calculation" },
+        "lngApprox": { "type": "number", "description": "Approximate longitude for distance calculation" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "userId", "displayName", "age", "gender", "lookingFor", "bio", "city",
+        "interests", "photoData", "verified", "discoverable", "showAge", "showDistance",
+        "adultConfirmed", "premiumTier", "latApprox", "lngApprox", "createdAt", "updatedAt"
+      ]
+    },
+    "PrivateAccount": {
+      "title": "PrivateAccount",
+      "description": "Strictly owner-only PII, age verification record, and privacy/notification settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "birthDateIso": { "type": "string", "description": "YYYY-MM-DD for 18+ age verification" },
+        "ageVerified": { "type": "boolean" },
+        "verificationMethod": { "type": "string", "enum": ["none", "age_and_selfie"] },
+        "incognitoMode": { "type": "boolean" },
+        "pushEnabled": { "type": "boolean" },
+        "matchAlertsEnabled": { "type": "boolean" },
+        "messageAlertsEnabled": { "type": "boolean" },
+        "ageMinPref": { "type": "integer" },
+        "ageMaxPref": { "type": "integer" },
+        "maxDistanceKm": { "type": "integer" },
+        "premiumTier": { "type": "string", "enum": ["free", "gold", "platinum"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "email", "birthDateIso", "ageVerified", "verificationMethod",
+        "incognitoMode", "pushEnabled", "matchAlertsEnabled", "messageAlertsEnabled",
+        "ageMinPref", "ageMaxPref", "maxDistanceKm", "premiumTier", "createdAt", "updatedAt"
+      ]
+    },
+    "SwipeRecord": {
+      "title": "SwipeRecord",
+      "description": "Private record of a user's swipe decision on a target profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "targetUserId": { "type": "string" },
+        "direction": { "type": "string", "enum": ["LIKE", "SKIP", "SUPER_LIKE"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "targetUserId", "direction", "createdAt"]
+    },
+    "IncomingLike": {
+      "title": "IncomingLike",
+      "description": "Like sent by another user, used for mutual matching and Likes You view.",
+      "type": "object",
+      "properties": {
+        "fromUserId": { "type": "string" },
+        "toUserId": { "type": "string" },
+        "fromName": { "type": "string" },
+        "fromAge": { "type": "integer" },
+        "fromCity": { "type": "string" },
+        "fromPhotoData": { "type": "string" },
+        "likeType": { "type": "string", "enum": ["LIKE", "SUPER_LIKE"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUserId", "toUserId", "fromName", "fromAge", "fromCity", "fromPhotoData", "likeType", "createdAt"]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "User blocked by the signed-in owner.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "blockedUserId": { "type": "string" },
+        "blockedName": { "type": "string" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "blockedUserId", "blockedName", "reason", "createdAt"]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "Mutual match enabling consent-based private chat between two users.",
+      "type": "object",
+      "properties": {
+        "participantIds": { "type": "array" },
+        "initiatorId": { "type": "string" },
+        "responderId": { "type": "string" },
+        "userOneId": { "type": "string" },
+        "userOneName": { "type": "string" },
+        "userOnePhoto": { "type": "string" },
+        "userOneVerified": { "type": "boolean" },
+        "userTwoId": { "type": "string" },
+        "userTwoName": { "type": "string" },
+        "userTwoPhoto": { "type": "string" },
+        "userTwoVerified": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "unmatched", "blocked"] },
+        "blockedBy": { "type": "string" },
+        "consentPausedBy": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "lastMessageSenderId": { "type": "string" },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "participantIds", "initiatorId", "responderId",
+        "userOneId", "userOneName", "userOnePhoto", "userOneVerified",
+        "userTwoId", "userTwoName", "userTwoPhoto", "userTwoVerified",
+        "status", "blockedBy", "consentPausedBy",
+        "lastMessage", "lastMessageSenderId", "lastMessageAt", "createdAt", "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Private chat message scoped to an active consent-based match.",
+      "type": "object",
+      "properties": {
+        "matchId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "participantIds": { "type": "array" },
+        "text": { "type": "string" },
+        "messageType": { "type": "string", "enum": ["text", "icebreaker"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["matchId", "senderId", "participantIds", "text", "messageType", "createdAt"]
+    },
+    "SafetyReport": {
+      "title": "SafetyReport",
+      "description": "Immutable safety report for fake profiles, underage users, or harassment.",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string" },
+        "reportedUid": { "type": "string" },
+        "reason": { "type": "string", "enum": ["fake_profile", "harassment", "underage", "inappropriate_content", "spam"] },
+        "details": { "type": "string" },
+        "status": { "type": "string", "enum": ["submitted"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUid", "reportedUid", "reason", "details", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/DiscoveryProfile" },
+      "description": "Public 18+ discovery profiles without PII"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/PrivateAccount" },
+      "description": "Owner-only PII and privacy/notification settings"
+    },
+    "/users/{userId}/swipes/{targetUserId}": {
+      "schema": { "$ref": "#/entities/SwipeRecord" },
+      "description": "Owner-only swipe history"
+    },
+    "/users/{userId}/incoming_likes/{fromUserId}": {
+      "schema": { "$ref": "#/entities/IncomingLike" },
+      "description": "Likes received by userId"
+    },
+    "/users/{userId}/blocked/{blockedUserId}": {
+      "schema": { "$ref": "#/entities/BlockedUser" },
+      "description": "Users blocked by userId"
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/Match" },
+      "description": "Mutual matches between two users"
+    },
+    "/matches/{matchId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Private chat messages between matched users"
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/SafetyReport" },
+      "description": "Immutable safety and abuse reports"
+    }
+  }
+}

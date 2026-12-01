@@ -1,0 +1,382 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 40 &&
+             data.age is int && data.age >= 18 && data.age <= 100 &&
+             data.gender in ['Woman', 'Man', 'Non-binary', 'Other'] &&
+             data.lookingFor in ['Everyone', 'Women', 'Men', 'Non-binary'] &&
+             data.bio is string && data.bio.size() <= 400 &&
+             data.city is string && data.city.size() >= 1 && data.city.size() <= 80 &&
+             data.interests is list && data.interests.size() <= 10 &&
+             (data.interests.size() == 0 || data.interests[0] is string) &&
+             data.photoData is string && data.photoData.size() <= 350000 &&
+             data.verified is bool &&
+             data.discoverable is bool &&
+             data.showAge is bool &&
+             data.showDistance is bool &&
+             data.adultConfirmed == true &&
+             data.premiumTier in ['free', 'gold', 'platinum'] &&
+             data.latApprox is number && data.latApprox >= -90.0 && data.latApprox <= 90.0 &&
+             data.lngApprox is number && data.lngApprox >= -180.0 && data.lngApprox <= 180.0;
+    }
+
+    function isValidPrivateAccount(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.email is string && data.email.size() <= 120 &&
+             data.birthDateIso is string && data.birthDateIso.size() == 10 &&
+             data.ageVerified is bool &&
+             data.verificationMethod in ['none', 'age_and_selfie'] &&
+             data.incognitoMode is bool &&
+             data.pushEnabled is bool &&
+             data.matchAlertsEnabled is bool &&
+             data.messageAlertsEnabled is bool &&
+             data.ageMinPref is int && data.ageMinPref >= 18 && data.ageMinPref <= 99 &&
+             data.ageMaxPref is int && data.ageMaxPref >= data.ageMinPref && data.ageMaxPref <= 100 &&
+             data.maxDistanceKm is int && data.maxDistanceKm >= 5 && data.maxDistanceKm <= 500 &&
+             data.premiumTier in ['free', 'gold', 'platinum'];
+    }
+
+    function isValidSwipe(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.targetUserId is string && isValidId(data.targetUserId) &&
+             data.direction in ['LIKE', 'SKIP', 'SUPER_LIKE'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidIncomingLike(data) {
+      return data.fromUserId is string && data.fromUserId == request.auth.uid &&
+             data.toUserId is string && isValidId(data.toUserId) &&
+             data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 40 &&
+             data.fromAge is int && data.fromAge >= 18 && data.fromAge <= 100 &&
+             data.fromCity is string && data.fromCity.size() >= 1 && data.fromCity.size() <= 80 &&
+             data.fromPhotoData is string && data.fromPhotoData.size() <= 350000 &&
+             data.likeType in ['LIKE', 'SUPER_LIKE'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidBlockedUser(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.blockedUserId is string && isValidId(data.blockedUserId) &&
+             data.blockedName is string && data.blockedName.size() >= 1 && data.blockedName.size() <= 40 &&
+             data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 120 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidMatch(data) {
+      return data.participantIds is list && data.participantIds.size() == 2 &&
+             data.participantIds[0] is string && data.participantIds[1] is string &&
+             data.participantIds[0] != data.participantIds[1] &&
+             data.initiatorId is string && data.initiatorId in data.participantIds &&
+             data.responderId is string && data.responderId in data.participantIds &&
+             data.initiatorId != data.responderId &&
+             data.userOneId is string && data.userOneId in data.participantIds &&
+             data.userOneName is string && data.userOneName.size() >= 1 && data.userOneName.size() <= 40 &&
+             data.userOnePhoto is string && data.userOnePhoto.size() <= 350000 &&
+             data.userOneVerified is bool &&
+             data.userTwoId is string && data.userTwoId in data.participantIds &&
+             data.userTwoName is string && data.userTwoName.size() >= 1 && data.userTwoName.size() <= 40 &&
+             data.userTwoPhoto is string && data.userTwoPhoto.size() <= 350000 &&
+             data.userTwoVerified is bool &&
+             data.userOneId != data.userTwoId &&
+             data.status in ['active', 'unmatched', 'blocked'] &&
+             data.blockedBy is string && data.blockedBy.size() <= 128 &&
+             data.consentPausedBy is string && data.consentPausedBy.size() <= 128 &&
+             data.lastMessage is string && data.lastMessage.size() <= 500 &&
+             data.lastMessageSenderId is string && data.lastMessageSenderId.size() <= 128 &&
+             isValidTimestamp(data.lastMessageAt) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data) {
+      return data.matchId is string && isValidId(data.matchId) &&
+             data.senderId is string && data.senderId == request.auth.uid &&
+             data.participantIds is list && data.participantIds.size() == 2 &&
+             data.participantIds[0] is string && data.participantIds[1] is string &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+             data.messageType in ['text', 'icebreaker'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidReport(data) {
+      return data.reporterUid is string && data.reporterUid == request.auth.uid &&
+             data.reportedUid is string && isValidId(data.reportedUid) &&
+             data.reporterUid != data.reportedUid &&
+             data.reason in ['fake_profile', 'harassment', 'underage', 'inappropriate_content', 'spam'] &&
+             data.details is string && data.details.size() <= 500 &&
+             data.status == 'submitted' &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // 1. Public non-PII 18+ Discovery Profiles
+    match /profiles/{profileId} {
+      allow get: if isSignedIn() && isValidId(profileId) &&
+                    (request.auth.uid == profileId || existing().discoverable == true);
+      allow list: if isSignedIn() &&
+                     (existing().discoverable == true || existing().userId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(profileId) &&
+                       request.auth.uid == profileId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'age', 'gender', 'lookingFor', 'bio', 'city',
+                         'interests', 'photoData', 'verified', 'discoverable', 'showAge',
+                         'showDistance', 'adultConfirmed', 'premiumTier', 'latApprox', 'lngApprox',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'age', 'gender', 'lookingFor', 'bio', 'city',
+                         'interests', 'photoData', 'verified', 'discoverable', 'showAge',
+                         'showDistance', 'adultConfirmed', 'premiumTier', 'latApprox', 'lngApprox',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidProfile(incoming());
+
+      allow update: if isSignedIn() && isValidId(profileId) &&
+                       request.auth.uid == profileId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'age', 'gender', 'lookingFor', 'bio', 'city',
+                         'interests', 'photoData', 'verified', 'discoverable', 'showAge',
+                         'showDistance', 'adultConfirmed', 'premiumTier', 'latApprox', 'lngApprox',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(profileId) && request.auth.uid == profileId;
+    }
+
+    // 2. Owner-only Private Account & PII
+    match /users/{userId}/private/{docId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() && isValidId(userId) && isValidId(docId) &&
+                       request.auth.uid == userId && docId == 'account' &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'email', 'birthDateIso', 'ageVerified', 'verificationMethod',
+                         'incognitoMode', 'pushEnabled', 'matchAlertsEnabled', 'messageAlertsEnabled',
+                         'ageMinPref', 'ageMaxPref', 'maxDistanceKm', 'premiumTier',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'email', 'birthDateIso', 'ageVerified', 'verificationMethod',
+                         'incognitoMode', 'pushEnabled', 'matchAlertsEnabled', 'messageAlertsEnabled',
+                         'ageMinPref', 'ageMaxPref', 'maxDistanceKm', 'premiumTier',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidPrivateAccount(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidId(docId) &&
+                       request.auth.uid == userId && docId == 'account' &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidPrivateAccount(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'email', 'birthDateIso', 'ageVerified', 'verificationMethod',
+                         'incognitoMode', 'pushEnabled', 'matchAlertsEnabled', 'messageAlertsEnabled',
+                         'ageMinPref', 'ageMaxPref', 'maxDistanceKm', 'premiumTier', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId;
+    }
+
+    // 3. Owner-only Swipes
+    match /users/{userId}/swipes/{targetUserId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() && isValidId(userId) && isValidId(targetUserId) &&
+                       request.auth.uid == userId && request.auth.uid != targetUserId &&
+                       incoming().keys().hasAll(['userId', 'targetUserId', 'direction', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'targetUserId', 'direction', 'createdAt']) &&
+                       incoming().targetUserId == targetUserId &&
+                       isValidSwipe(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidId(targetUserId) &&
+                       request.auth.uid == userId && request.auth.uid != targetUserId &&
+                       incoming().userId == existing().userId &&
+                       incoming().targetUserId == existing().targetUserId &&
+                       isValidSwipe(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['direction', 'createdAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && isValidId(targetUserId) && request.auth.uid == userId;
+    }
+
+    // 4. Incoming Likes (target owner can read/delete; sender can create/update their own like)
+    match /users/{userId}/incoming_likes/{fromUserId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+      allow delete: if isSignedIn() && isValidId(userId) && isValidId(fromUserId) && request.auth.uid == userId;
+
+      allow create: if isSignedIn() && isValidId(userId) && isValidId(fromUserId) &&
+                       request.auth.uid == fromUserId && request.auth.uid != userId &&
+                       incoming().keys().hasAll([
+                         'fromUserId', 'toUserId', 'fromName', 'fromAge', 'fromCity',
+                         'fromPhotoData', 'likeType', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'fromUserId', 'toUserId', 'fromName', 'fromAge', 'fromCity',
+                         'fromPhotoData', 'likeType', 'createdAt'
+                       ]) &&
+                       incoming().toUserId == userId &&
+                       isValidIncomingLike(incoming()) &&
+                       exists(/databases/$(database)/documents/profiles/$(userId));
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidId(fromUserId) &&
+                       request.auth.uid == fromUserId && request.auth.uid != userId &&
+                       incoming().fromUserId == existing().fromUserId &&
+                       incoming().toUserId == existing().toUserId &&
+                       isValidIncomingLike(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'fromName', 'fromAge', 'fromCity', 'fromPhotoData', 'likeType', 'createdAt'
+                       ]);
+    }
+
+    // 5. Blocked Users
+    match /users/{userId}/blocked/{blockedUserId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() && isValidId(userId) && isValidId(blockedUserId) &&
+                       request.auth.uid == userId && request.auth.uid != blockedUserId &&
+                       incoming().keys().hasAll(['userId', 'blockedUserId', 'blockedName', 'reason', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'blockedUserId', 'blockedName', 'reason', 'createdAt']) &&
+                       incoming().blockedUserId == blockedUserId &&
+                       isValidBlockedUser(incoming());
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(userId) && isValidId(blockedUserId) && request.auth.uid == userId;
+    }
+
+    // 6. Mutual Matches
+    match /matches/{matchId} {
+      allow get: if isSignedIn() && isValidId(matchId) &&
+                    (resource == null || request.auth.uid in existing().participantIds);
+      allow list: if isSignedIn() && request.auth.uid in existing().participantIds;
+
+      allow create: if isSignedIn() && isValidId(matchId) &&
+                       request.auth.uid in incoming().participantIds &&
+                       incoming().initiatorId == request.auth.uid &&
+                       incoming().status == 'active' &&
+                       incoming().blockedBy == '' &&
+                       incoming().consentPausedBy == '' &&
+                       incoming().keys().hasAll([
+                         'participantIds', 'initiatorId', 'responderId',
+                         'userOneId', 'userOneName', 'userOnePhoto', 'userOneVerified',
+                         'userTwoId', 'userTwoName', 'userTwoPhoto', 'userTwoVerified',
+                         'status', 'blockedBy', 'consentPausedBy',
+                         'lastMessage', 'lastMessageSenderId', 'lastMessageAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'participantIds', 'initiatorId', 'responderId',
+                         'userOneId', 'userOneName', 'userOnePhoto', 'userOneVerified',
+                         'userTwoId', 'userTwoName', 'userTwoPhoto', 'userTwoVerified',
+                         'status', 'blockedBy', 'consentPausedBy',
+                         'lastMessage', 'lastMessageSenderId', 'lastMessageAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidMatch(incoming()) &&
+                       exists(/databases/$(database)/documents/users/$(request.auth.uid)/incoming_likes/$(incoming().responderId));
+
+      allow update: if isSignedIn() && isValidId(matchId) &&
+                       request.auth.uid in existing().participantIds &&
+                       existing().status == 'active' &&
+                       incoming().participantIds == existing().participantIds &&
+                       incoming().initiatorId == existing().initiatorId &&
+                       incoming().responderId == existing().responderId &&
+                       incoming().userOneId == existing().userOneId &&
+                       incoming().userTwoId == existing().userTwoId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidMatch(incoming()) && (
+                         // Action: Update last message preview during active consented chat
+                         (existing().consentPausedBy == '' &&
+                          incoming().status == 'active' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'lastMessage', 'lastMessageSenderId', 'lastMessageAt', 'updatedAt'
+                          ])) ||
+                         // Action: Toggle messaging consent pause/resume
+                         (incoming().status == 'active' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['consentPausedBy', 'updatedAt']) &&
+                          (incoming().consentPausedBy == request.auth.uid ||
+                           (existing().consentPausedBy == request.auth.uid && incoming().consentPausedBy == ''))) ||
+                         // Action: Unmatch or Block (terminal state)
+                         (incoming().status in ['unmatched', 'blocked'] &&
+                          incoming().blockedBy == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'blockedBy', 'updatedAt']))
+                       );
+
+      allow delete: if false;
+
+      // 7. Real-Time Private Chat Messages (denormalized participantIds + active consent parent check)
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(matchId) && isValidId(messageId) &&
+                      request.auth.uid in existing().participantIds;
+        allow list: if isSignedIn() && request.auth.uid in existing().participantIds;
+
+        allow create: if isSignedIn() && isValidId(matchId) && isValidId(messageId) &&
+                         request.auth.uid in incoming().participantIds &&
+                         incoming().matchId == matchId &&
+                         incoming().keys().hasAll([
+                           'matchId', 'senderId', 'participantIds', 'text', 'messageType', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'matchId', 'senderId', 'participantIds', 'text', 'messageType', 'createdAt'
+                         ]) &&
+                         isValidChatMessage(incoming()) &&
+                         get(/databases/$(database)/documents/matches/$(matchId)).data.status == 'active' &&
+                         get(/databases/$(database)/documents/matches/$(matchId)).data.consentPausedBy == '' &&
+                         request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participantIds;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // 8. Safety Reports (immutable audit log)
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && existing().reporterUid == request.auth.uid;
+      allow list: if isSignedIn() && existing().reporterUid == request.auth.uid;
+
+      allow create: if isSignedIn() && isValidId(reportId) &&
+                       incoming().keys().hasAll([
+                         'reporterUid', 'reportedUid', 'reason', 'details', 'status', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'reporterUid', 'reportedUid', 'reason', 'details', 'status', 'createdAt'
+                       ]) &&
+                       isValidReport(incoming());
+
+      allow update, delete: if false;
+    }
+  }
+}
